@@ -60,3 +60,18 @@ def test_advice_flow(monkeypatch):
             events=[e["state"] for e in c.get(path+"/events").json()]
             assert ("RequestingCloudAdvice" in events)==(mode=="Economy")
         assert c.get("/api/budget").json()["monthly"]==.00006
+
+
+def test_tools_only(monkeypatch):
+    async def forbidden(payload):
+        raise AssertionError("no model")
+    with TestClient(app,base_url="http://localhost") as c:
+        monkeypatch.setattr(app.state.provider,"chat",forbidden)
+        c.headers["Authorization"]="Bearer "+tasks.KEY.read_text()
+        for checks,state in [(["list_directory","search_text"],"Completed"),(["search_text"]*2,"Failed")]:
+            key=c.post("/api/tasks",json=dict(goal="find",model="unused",tools_only=True,
+                     checks=checks,search="execute_tool")).json()["id"]
+            data=c.get("/api/tasks/"+key).json()
+            assert data["state"]==state
+            if state=="Completed":
+                assert "tools.py" in data["result"]

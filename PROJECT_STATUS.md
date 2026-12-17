@@ -1,7 +1,7 @@
 ﻿# 当前版本 0.2.0 开发预览 · 2026-12-17
-网关已重启，http://127.0.0.1:18080 在线。16 项 pytest 通过，Starlette TestClient 有弃用警告。真实 qwen3.5:4b 已验证普通、流式、工具参数、只读审查和暂停恢复取消。GET /api/tasks 重启读回 4 条记录。模拟顾问已验证本地失败、费用结算和本地复核，未发起任何付费请求。两组原生推理共 40 题，详见 docs/benchmark.md。
+网关已重启，http://127.0.0.1:18080 在线。18 项 pytest 通过，Starlette TestClient 有弃用警告。真实 qwen3.5:4b 已验证普通、流式、工具参数、只读审查和暂停恢复取消。GET /api/tasks 重启读回 4 条记录。模拟顾问已验证本地失败、费用结算和本地复核，未发起任何付费请求。两组原生推理共 40 题，详见 docs/benchmark.md。
  
-VS Code 1.151.0 的独立配置安装 VSIX 成功，扩展开发宿主已激活并聚焦视图。未实测用户点击 Webview 的完整编辑与撤销链路。没有向默认配置安装。MIT 源码许可。已知同类名称冲突。未达到 1.0 发布条件，剩余事项见 ROADMAP.md。
+VS Code 1.151.0 的独立配置安装 VSIX 成功，扩展开发宿主已激活并聚焦视图。扩展宿主测试已完成真实编辑、过期保护、撤销，未覆盖 Webview 点击全链路。Windows 端口冲突、SSE 断流后再次推理、无模型 L0 三步检查实测通过。Continue 2.0.0 仅验证配置 Schema。没有向默认配置安装。MIT 源码许可。已知同类名称冲突。未达到 1.0 发布条件，剩余事项见 ROADMAP.md。
 ## 历史 v0.1.0 开发报告 · 2026-12-17
 阶段验收就绪。实际空工作区 E:\测试\LocalPilot AI，建议目录不存在。Windows 11 家庭版，PowerShell 5.1.26100.9818，Anaconda Python 3.14.6 独立 venv，VS Code 1.151.0，Docker CLI 29.10.1，docker-desktop WSL2 运行中。PATH 未找到 Git、Node、py、ollama，使用 Dulwich 1.2.22 建立本地仓库。未配置远程。
  
@@ -12,4 +12,5 @@ VS Code 1.151.0 的独立配置安装 VSIX 成功，扩展开发宿主已激活�
 已启动 http://127.0.0.1:18080 。7 项 pytest 通过（GPU 缺失单测、6 项 Mock 集成用例），Starlette TestClient 提示未来迁移 httpx2。pip check 通过。七个 GET 端点均成功，未知模型 404。首次输出上限 80 时推理截断，改为 reasoning_effort=none、上限 256 后 qwen3.5:4b 回答 17+25 为 42，输入 24 输出 3 tokens，SSE 收到 DONE。停止后连接失败符合预期，重启复测成功。
  
 限制包括无本地鉴权、未验证真实工具调用及流中断恢复、未验证端口冲突分支和编辑器接入。工具和消息内部字段由上游处理。内存紧张，不建议并行加载。无云端、持久化或实际预算扣减。等待阶段验收。
+
 

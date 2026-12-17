@@ -8,3 +8,5 @@ POST /api/tasks 提交 goal、model，可选 path 为本项目相对源码路径
 脚本 backend/check.py 由开发者显式启动，运行固定 Git 状态、差异和测试命令。项目测试代码可执行，只在可信工作区运行。模型没有命令执行权限。
 
 GET /api/tasks 返回最近 100 条任务编号和状态。可分别读取详情和事件导出为 JSON。清除单个已结束任务需 DELETE /api/tasks/{id} 且 Confirm 请求头等于完整编号。只删除任务和状态事件，费用账本保留。操作不可恢复。
+
+可选 checks 最多四个不同的只读动作，支持 get_system_status、get_gpu_status、list_directory、search_text。搜索词用 search 指定。文件列表和搜索仅覆盖 backend/localpilot 的 Python 模块。tools_only=true 时直接返回观察结果，不加载模型，详见 scripts/l0_smoke.py。未指定时把检查结果作为不可信上下文提供给本地审查。

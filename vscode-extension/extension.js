@@ -1,11 +1,20 @@
 ﻿const vscode = require("vscode");
 const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
-const base = "http://127.0.0.1:18080";
+
+async function applyReviewedEdit({doc,range,version,replacement}) {
+  if(doc.version!==version || doc.isClosed || doc.isDirty)throw Error("文件已变化，请重新生成");
+  const edit=new vscode.WorkspaceEdit();
+  edit.replace(doc.uri,range,replacement);
+  if(!await vscode.workspace.applyEdit(edit))throw Error("无法应用修改");
+}
 
 exports.activate = context => {
   context.subscriptions.push(vscode.window.registerWebviewViewProvider("localpilot.chat", {
     resolveWebviewView(view) {
+      const port=vscode.workspace.getConfiguration("localpilot").get("port",18080);
+      const base="http://127.0.0.1:"+port;
+      const history=[];
       const web = view.webview;
       web.options = { enableScripts:true, localResourceRoots:[] };
       const nonce = crypto.randomBytes(18).toString("hex");
@@ -33,7 +42,16 @@ exports.activate = context => {
             post("models",list.installed.filter(m=>m.capabilities?.includes("completion")).map(m=>m.name));
             const sys=await (await request("/api/system/status")).json();
             const gpu=sys.gpu?.[0];
-            post("status","Local Only · "+(gpu?gpu["memory.used"]+" / "+gpu["memory.total"]+" MiB · "+gpu["utilization.gpu"]+"% GPU":"GPU ?"));
+            const budget=await (await request("/api/budget")).json();
+            post("status","Local Only · "+(gpu?gpu["memory.used"]+" / "+gpu["memory.total"]+" MiB · "+gpu["utilization.gpu"]+"% GPU":"GPU ?")+" · 本月 ¥"+budget.monthly.toFixed(2)+" / "+budget.monthly_budget_cny);
+          } else if(action==="clear" && !controller){
+            history.length=0;
+            post("clear","");
+          } else if(action==="events"){
+            const key=await context.secrets.get("gateway"),id=context.workspaceState.get("task");
+            if(!id||!key)throw Error("请连接并创建任务");
+            const events=await (await request("/api/tasks/"+id+"/events",null,key)).json();
+            post("result",events.map(e=>e.time+" UTC  "+e.state).join("\n"));
           } else if(action==="select"){
             const editor=vscode.window.activeTextEditor;
             if(editor) post("selection",editor.document.getText(editor.selection).slice(0,6000));
@@ -67,26 +85,33 @@ exports.activate = context => {
           } else if(action==="apply" && pending){
             const {doc,range,version,replacement}=pending;
             if(await vscode.window.showWarningMessage("将已预览的修改应用到 "+doc.fileName+"？",{modal:true},"应用")!=="应用")return;
-            if(doc.version!==version || doc.isClosed || doc.isDirty)throw Error("文件已变化，请重新生成");
-            const edit=new vscode.WorkspaceEdit();
-            edit.replace(doc.uri,range,replacement);
             pending=null;
-            if(!await vscode.workspace.applyEdit(edit))throw Error("无法应用修改");
+            await applyReviewedEdit({doc,range,version,replacement});
             post("result","已应用，请检查并手动保存。");
           } else if(action==="chat" && text && !controller){
+            if(Buffer.byteLength(text)>8000)throw Error("请缩小输入到 8000 字节以内");
+            const user={role:"user",content:text};
+            while(history.length && Buffer.byteLength(JSON.stringify([...history,user]))>8500)history.splice(0,2);
+            post("start",text);
             controller=new AbortController();
             try {
               const r=await request("/v1/chat/completions",{model,stream:true,max_tokens:1024,reasoning_effort:"none",
-                messages:[{role:"user",content:text}]},null,AbortSignal.any([controller.signal,AbortSignal.timeout(180000)]));
-              let buf="";
+                messages:[...history,user]},null,AbortSignal.any([controller.signal,AbortSignal.timeout(180000)]));
+              let buf="",answer="",done=false;
               for await(const chunk of r.body.pipeThrough(new TextDecoderStream())){
                 const lines=(buf+chunk).split("\n");
                 buf=lines.pop();
                 for(const line of lines){
-                  if(!line.startsWith("data: ")||line.trim()==="data: [DONE]")continue;
-                  post("delta", JSON.parse(line.slice(6)).choices[0]?.delta?.content||"");
+                  if(line.trim()==="data: [DONE]"){done=true;continue;}
+                  if(!line.startsWith("data: "))continue;
+                  const token=JSON.parse(line.slice(6)).choices[0]?.delta?.content||"";
+                  answer+=token;
+                  post("delta",token);
                 }
               }
+              if(!done || !answer)throw Error("响应未完成");
+              history.push(user,{role:"assistant",content:answer});
+              post("end",answer);
             } finally { controller=null; }
           } else if(action==="connect"){
             const picked=await vscode.window.showOpenDialog({canSelectMany:false,title:"Select LocalPilot .runtime.key"});
@@ -118,27 +143,32 @@ exports.activate = context => {
       button{border:0;border-radius:3px;margin:3px 1px;padding:6px 9px;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);cursor:pointer}
       button:first-of-type{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}</style></head>
       <body><small id="state">Local Only</small><select aria-label="模型"></select>
-      <pre aria-live="polite"></pre><textarea rows="6" placeholder="输入问题或加入当前选区"></textarea>
+      <section aria-live="polite"></section><textarea rows="6" placeholder="输入问题或加入当前选区"></textarea>
       <button id="chat">发送</button><button id="stop">停止</button><button id="select">加入选区</button><button id="init">刷新资源</button>
+      <button id="clear">清空对话</button><button id="events">任务记录</button>
       <h4>选区编辑</h4><button id="patch">预览修改</button><button id="apply">应用差异</button>
       <h4>只读审查</h4><button id="connect">连接</button><button id="review">新任务</button><button id="refresh">查看结果</button>
       <button id="pause">暂停</button><button id="resume">恢复</button><button id="cancel">取消</button><button id="approve">验收</button>
       <script nonce="${nonce}">
-      const api=acquireVsCodeApi(),q=s=>document.querySelector(s),out=q('pre');
+      const api=acquireVsCodeApi(),q=s=>document.querySelector(s);
+      const append=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;q('section').append(el);return el};
+      let out;
       document.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-        if(b.id==='chat')out.textContent='';
         api.postMessage({action:b.id,text:q('textarea').value,model:q('select').value});
       });
       addEventListener('message',({data:{type,value}})=>{
         if(type==='models')q('select').replaceChildren(...value.map(m=>new Option(m,m)));
         if(type==='status')q('#state').textContent=value;
-        if(type==='delta')out.textContent+=value;
-        if(type==='result')out.textContent=value;
+        if(type==='clear')q('section').replaceChildren();
+        if(type==='start'){append('strong','你');append('pre',value);append('strong','LocalPilot');out=append('pre','');q('textarea').value='';}
+        if(type==='delta'&&out)out.textContent+=value;
+        if(type==='result')append('pre',value);
         if(type==='selection')q('textarea').value+='\\n'+value;
       });
       q('#init').click();
       </script></body></html>`;
     }
   }));
+  if(context.extensionMode===vscode.ExtensionMode.Test)return {applyReviewedEdit};
 };
 

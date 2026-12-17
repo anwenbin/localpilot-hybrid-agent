@@ -9,3 +9,6 @@
  
 下次先看 /health 和 /api/models/status，不要重复启动。验收后先补流取消和工具实测，再做可重复评分集。共享 Ollama，不停止或改配。
 
+
+## 补充验证
+首个检查点 736fc56。之后新增端口竞争和只读多工具任务测试，18 项通过。scripts/l0_smoke.py 用不存在的模型完成列表、搜索、GPU 三步。scripts/cancel_smoke.py 验证断开 SSE 后仍能推理。scripts/continue_check.py 采用已有 Anaconda 的 PyYAML、jsonschema 验证 examples/continue.yaml，未修改 Continue 用户配置。扩展重打包并隔离安装，宿主测试真实文档编辑、过期保护与撤销均通过。网关已重启。

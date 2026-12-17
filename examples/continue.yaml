@@ -1,0 +1,13 @@
+name: LocalPilot local chat
+version: 0.2.0
+schema: v1
+models:
+  - name: LocalPilot 4B
+    provider: openai
+    apiBase: http://127.0.0.1:18080/v1
+    apiKey: local-placeholder
+    model: qwen3.5:4b
+    roles: [chat]
+    defaultCompletionOptions:
+      contextLength: 4096
+      maxTokens: 1024

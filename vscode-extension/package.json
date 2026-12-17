@@ -7,7 +7,14 @@
   "engines": {
     "vscode": "^1.110.0"
   },
-  "license": "MIT", "files": ["LICENSE","extension.js","pilot.svg","README.md"], "main": "./extension.js",
+  "license": "MIT",
+  "files": [
+    "LICENSE",
+    "extension.js",
+    "pilot.svg",
+    "README.md"
+  ],
+  "main": "./extension.js",
   "categories": [
     "Other"
   ],
@@ -34,7 +41,19 @@
           "name": "LocalPilot AI"
         }
       ]
+    },
+    "configuration": {
+      "title": "LocalPilot",
+      "properties": {
+        "localpilot.port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 18080,
+          "scope": "machine",
+          "description": "Local gateway port. Reload window to apply."
+        }
+      }
     }
   }
 }
-

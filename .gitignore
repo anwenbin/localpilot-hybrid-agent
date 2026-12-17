@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env*
+!.env.example
+*.log
+*.db*
+*.sqlite*
+*.gguf
+*.safetensors
+data/
+logs/
+.runtime*

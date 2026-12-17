@@ -21,3 +21,9 @@ GitHub https://github.com/anwenbin/localpilot-hybrid-agent 根目录和完整源
 
 ## 0.4.0 当前本机
 默认 VS Code 已安装 localpilot-local.localpilot-ai@0.4.0，真实右侧栏选择 qwen3.5:4b 写入两批测试。第一批多余引号已修复，第二批四项无需修改。后端 23、生成用例 6、扩展文件安全 3 均通过。真实 DeepSeek Flash 测试返回输入 26、输出 1，单次估算 0.000060 元。另有历史预留 0.004646 元待核对。可用 RAM 波动低于 1 GiB，暂不加载 14B。线上 0.3.0 ZIP 与本地 0.4.0 分开。
+
+## 0.5.0 · 2026-12-17
+
+当前侧栏和网关使用 0.5.0。运行 scripts/verify-samples.ps1 与 scripts/editor-test.ps1。真实 4B 模型按指定路径读取断言返回 L1 和 L5，API 对话使用模拟供应商验证。
+
+验证通过 30 项 Python 测试和 5 项 Node 测试，独立 VS Code 面板显示 5 个选项，工作区列出 92 个文件。默认用户已安装 0.5.0。

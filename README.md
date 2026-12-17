@@ -9,7 +9,7 @@ Windows 开发预览版，支持本地 Ollama、VS Code 流式聊天、选区编
 
 **DeepSeek** 在项目根目录双击 configure-deepseek.cmd 输入密钥，保存后会发起一次小额付费测试。其他供应商或不希望触发测试时参阅 [密钥与模型切换](docs/cloud.md)。[14B 与 Dify](docs/models.md) 提供独立部署方法。
 
-v0.4.0 是仅供本机使用的 Ollama 网关。Windows PowerShell 在项目根目录执行，首次安装需 Python 3.14 和 pip。已有环境可直接启动。请先保证 Ollama 在 127.0.0.1:11434 运行。
+v0.5.0 是仅供本机使用的 Ollama 网关。Windows PowerShell 在项目根目录执行，首次安装需 Python 3.14 和 pip。已有环境可直接启动。请先保证 Ollama 在 127.0.0.1:11434 运行。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/setup.ps1

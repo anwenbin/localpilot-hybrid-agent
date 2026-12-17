@@ -5,7 +5,10 @@ from datetime import datetime, timezone
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Depends
+from uuid import uuid4
+from .advisor import metered
+from .policy import sensitive
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -43,7 +46,7 @@ async def lifespan(app):
         await app.state.provider.client.aclose()
 
 
-app = FastAPI(title="LocalPilot AI", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="LocalPilot AI", version="0.5.0", lifespan=lifespan)
 app.include_router(tasks.router)
 app.include_router(dify.router)
 
@@ -106,6 +109,36 @@ async def models():
 @app.get("/api/budget")
 def budget():
     return dict(cloud_enabled=bool(tasks.credentials.configured()),cloud_model=tasks.credentials.configured(),**app.state.ledger.status())
+
+
+class CloudChat(BaseModel):
+    profile: str
+    model: str
+    base: str
+    prompt: str = Field(min_length=1,max_length=16000)
+
+
+@app.get("/api/cloud/models")
+def cloud_models():
+    return [dict(profile=k,model=p.model,base=p.base) for k,p in
+            tasks.credentials.profiles().items() if p.location().is_file()]
+
+
+@app.post("/api/cloud/chat",dependencies=[Depends(tasks.auth)])
+async def cloud_chat(body:CloudChat):
+    p=tasks.credentials.profiles().get(body.profile)
+    if not p or (p.model,p.base)!=(body.model,body.base) or not p.location().is_file():
+        raise HTTPException(409,"接口配置已变化，请刷新")
+    if sensitive(body.prompt) or len(body.prompt.encode())>16000:
+        raise HTTPException(400,"内容敏感或过长，请使用本地模型")
+    try:
+        client,pricing=p.client()
+        reply=await metered(uuid4().hex,body.prompt,client,app.state.ledger,pricing,"chat",1024)
+        return {"answer":reply["advice"]}
+    except PermissionError as exc:
+        raise HTTPException(403,str(exc)) from exc
+    except (httpx.HTTPError,ValueError,OSError,KeyError,IndexError,TypeError) as exc:
+        raise HTTPException(502,"接口调用失败，请检查模型配置和预算") from exc
 
 
 @app.get("/api/routing/history")

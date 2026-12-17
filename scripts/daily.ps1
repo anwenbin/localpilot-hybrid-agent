@@ -38,7 +38,7 @@ if(Test-Path .runtime){
     $info=(Get-Content .runtime -Raw).Trim() -split ' '
     if($info.Length -eq 2){
         $port=[int]$info[1]
-        $live=(Get-PilotEndpoint $port 'health').version -eq '0.4.0'
+        $live=(Get-PilotEndpoint $port 'health').version -eq '0.5.0'
     }
 }
 if(!$live){

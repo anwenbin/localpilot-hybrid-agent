@@ -3,4 +3,4 @@
 
 测试须使用临时 SQLite，禁止接入生产凭证。开发环境额外安装 dulwich==1.2.22 用于 Git CLI 替代。backend/check.py 在受信任仓库内执行固定 Git 检查和 pytest。扩展独立测试见 scripts/editor-test.ps1。当前公开名称存在混淆风险。未经确认禁止发布、付费和大型下载。
 公开源码包不包含私有交接记录，缺少 PROJECT_STATUS 和 HANDOFF 时从 ROADMAP 与 CHANGELOG 接续。
-0.4.0 测试入口 scripts/verify-samples.ps1。仅运行已人工审查的生成目录。新工作区先阅读 docs/使用指南.md。
+0.5.0 测试入口 scripts/verify-samples.ps1。仅运行已人工审查的生成目录。新工作区先阅读 docs/使用指南.md。

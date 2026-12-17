@@ -31,3 +31,7 @@ flowchart TD
 视图通过 package.json 的 secondarySidebar 注册，panel.html 使用 CSP 和文本节点展示模型回复。extension.js 处理 SSE、取消、内存历史、选区差异和审查状态。files.js 拒绝路径分隔符、设备名和重复名称，创建随机子目录，使用 wx 防止覆盖。后端 drafts.py 对已安装扩展的专用提示前缀启用按行 JSON Schema 生成。示例请求拆为两份，逐个验证并有限重试，Python 仅编译不执行。语法正确无法保证逻辑正确。模型从不直接控制文件系统。
 
 启动经过 start-localpilot.cmd 和 scripts/daily.ps1。系统密钥与主机路径不随仓库分发。费用统计使用整数微元，SQLite 在事务内预留与结算，统计页拆分待结算预留和按已知用量计算的估算。
+
+## 0.5.0 · 2026-12-17
+
+扩展 workspace.js 在 VS Code 扩展宿主遍历本地工作区，按忽略规则过滤并从打开的文档或磁盘读取。面板只接收文本。普通本地聊天走 /v1/chat/completions。选择 API 后按次预览，使用网关认证调用 /api/cloud/chat。服务端核对配置、敏感内容和预算，再通过 OpenAI 兼容供应商结算。审查任务仍单独运行。

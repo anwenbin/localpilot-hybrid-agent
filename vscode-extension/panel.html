@@ -1,79 +1,122 @@
-<!doctype html><html lang="zh"><head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-__NONCE__'; script-src 'nonce-__NONCE__'">
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'nonce-__NONCE__';script-src 'nonce-__NONCE__'">
 <style nonce="__NONCE__">
-:root{--line:var(--vscode-widget-border,var(--vscode-panel-border,#8885));--muted:var(--vscode-descriptionForeground);--accent:var(--vscode-textLink-foreground);--card:var(--vscode-input-background)}
-*{box-sizing:border-box}
-body{color:var(--vscode-foreground);padding:12px;font:var(--vscode-font-size)/1.55 var(--vscode-font-family);overflow-wrap:anywhere}
-header,.row,nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-header{justify-content:space-between;margin-bottom:6px}header strong{font-size:15px;letter-spacing:.2px}
-small,#state,#busy{font-size:11.5px;color:var(--muted)}#state{margin-bottom:9px}#busy{margin:8px 0}
-button,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:5px;padding:5px 8px;background:var(--card);min-width:0}
-button{background:transparent;cursor:pointer}button:hover{background:var(--vscode-toolbar-hoverBackground)}
-button:focus-visible,select:focus,textarea:focus{outline:1px solid var(--vscode-focusBorder)}
-button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background);border-color:transparent}
-button.primary:hover{background:var(--vscode-button-hoverBackground)}
-button:disabled{opacity:.45;cursor:default}select,textarea{display:block;width:100%}textarea{resize:vertical;min-height:85px;margin:9px 0;line-height:1.6}
-nav{margin:12px 0 6px;gap:0;border-bottom:1px solid var(--line)}
-nav button{flex:1;border:0;border-radius:0;color:var(--muted);white-space:nowrap;padding:8px 1px;border-bottom:2px solid transparent}
-nav button.active{border-color:var(--accent);color:var(--vscode-foreground)}
-pre{font:12px/1.6 var(--vscode-editor-font-family);white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0;user-select:text}
-details{margin:10px 0;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px}summary{cursor:pointer;color:var(--accent)}
-#feed{max-height:43vh;overflow:auto;margin:10px 0}#feed strong{color:var(--accent)}#feed pre{margin-bottom:12px}
-#review select{margin:8px 0}#last{border-left:2px solid var(--vscode-testing-iconPassed,#54b88b);padding-left:10px;margin-top:16px}
-#last button{margin-top:6px}#last small{display:block}#last p{margin:3px 0}#example{color:var(--accent)}[hidden]{display:none!important}
-</style></head><body>
-<header><strong>LocalPilot AI</strong><button id="init">刷新</button></header>
-<div id="state">正在连接本机网关…</div><select id="model" aria-label="本地模型"></select>
-<nav><button data-tab="chat">对话</button><button data-tab="create">新建文件</button><button data-tab="edit">编辑</button><button data-tab="review">审查</button></nav>
-<div id="feed" aria-live="polite"></div>
-<small id="help"></small>
-<textarea id="prompt" placeholder="输入需求，Ctrl + Enter 提交" rows="4"></textarea>
-<div class="row" id="chat"><button class="primary" id="send">发送</button><button id="clear">清空对话</button></div>
-<div class="row" id="create" hidden><button class="primary" id="generate">生成预览</button><button id="example">生成示例测试</button></div>
-<div class="row" id="edit" hidden><button class="primary" id="patch">预览修改</button><button id="apply">应用差异</button></div>
-<div id="review" hidden><select id="mode" aria-label="审查模式"><option>Local Only</option><option>Economy</option><option>Balanced</option><option>Performance</option></select>
-<div class="row"><button id="reviewTask" class="primary">新任务</button><button id="connect">连接</button><button id="refresh">查看结果</button><button id="events">记录</button><button id="pause">暂停</button><button id="resume">恢复</button><button id="cancel">取消</button><button id="approve">验收</button></div></div>
-<div class="row" style="margin-top:6px"><button id="select">加入选区</button><button id="stop">停止生成</button></div>
-<div id="busy" role="status"></div>
-<div id="preview"></div>
-<div id="last" hidden><strong>已写入工作区</strong><p></p><small></small><button id="showFiles">定位文件</button></div>
+*{box-sizing:border-box}body{margin:0;padding:0 12px 12px;height:100vh;display:flex;flex-direction:column;color:var(--vscode-foreground);font:var(--vscode-font-size)/1.6 var(--vscode-font-family)}
+header,.row{display:flex;align-items:center;gap:6px}header{justify-content:space-between;padding:6px 0}
+button,textarea,select{color:inherit;font:inherit;border:0;background:none}
+button,select{cursor:pointer;border-radius:7px;padding:4px 7px}
+button:hover,select:hover,.bubble,pre{background:var(--vscode-toolbar-hoverBackground)}
+button:disabled{opacity:.45}main{overflow:auto;flex:1;scrollbar-width:thin;padding:0 3px}
+#empty{height:100%;display:grid;place-content:center;text-align:center;color:var(--vscode-descriptionForeground)}
+strong{font-size:18px;color:var(--vscode-foreground);font-weight:500}
+p,pre,summary{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
+.bubble{margin:20px 0 12px auto;width:fit-content;max-width:92%;padding:8px 13px;border-radius:16px}
+pre{padding:9px;font:12px/1.55 var(--vscode-editor-font-family);border-radius:8px;user-select:text}
+details,small,#state{font-size:12px;color:var(--vscode-descriptionForeground)}summary{cursor:pointer}
+footer{position:relative;border:1px solid var(--vscode-input-border,var(--vscode-widget-border,#8886));border-radius:16px;padding:8px;background:var(--vscode-input-background)}
+footer:focus-within{border-color:var(--vscode-focusBorder)}
+textarea{outline:none!important;width:100%;resize:none;padding:5px;max-height:32vh}
+select{min-width:0;max-width:calc(100% - 76px);font-size:12px}option,optgroup{background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground)}
+#send,#plus{font-size:20px;line-height:28px;padding:0;width:29px;border-radius:50%}
+#send{margin-left:auto;background:var(--vscode-foreground);color:var(--vscode-sideBar-background)}
+#menu{position:absolute;left:0;bottom:100%;margin-bottom:6px;overflow:auto;max-height:55vh;background:var(--vscode-menu-background,var(--vscode-editor-background));padding:5px;border-radius:10px;box-shadow:0 3px 16px #0004;border:1px solid #8884}
+#menu button{display:block;text-align:left;width:100%;padding:5px 14px}
+#state{padding:4px}#state:empty{display:none}
+</style></head>
+<body><header><span>对话</span><button title="新建对话" id="new">＋ 新对话</button></header>
+<main id="log"><div id="empty"><strong>想在项目里做什么？</strong><span>输入问题，或用 @ 引用文件</span></div></main>
+<div id="state" role="status"></div>
+<footer>
+<div id="menu" hidden></div>
+<textarea rows="2" aria-label="消息" placeholder="描述任务或提问…" id="input"></textarea>
+<div class="row"><button id="plus" title="添加上下文和更多操作">＋</button><select id="model" aria-label="选择本地或 API 模型"><option value="">连接中…</option></select><button id="send" title="发送">↑</button></div>
+</footer>
 <script nonce="__NONCE__">
-const api=acquireVsCodeApi(),q=s=>document.querySelector(s),feed=q('#feed'),preview=q('#preview');
-const element=(tag,text,parent)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
-const hints={chat:'本机推理 · 可加入编辑器选区',create:'生成 1–6 个文件，确认后写入 tests 下的独立新目录。不会覆盖已有文件。',edit:'选中已保存文件中的代码，再描述修改。应用前请核对差异。',review:'首次连接请选择网关目录下的 .runtime.key。仅经确认的审查可向云端求助。'};
-let tab='chat',out;
-function show(name){
- tab=name;q('#help').textContent=hints[name];
- document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);q('#'+b.dataset.tab).hidden=b.dataset.tab!==name});
- preview.hidden=name!=='create';
+const vscode=acquireVsCodeApi(),$=id=>document.getElementById(id);
+const log=$('log'),input=$('input'),model=$('model'),menu=$('menu');
+let busy=false,reply;
+function add(tag,text,parent=log){
+  const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
 }
-const send=(action,id)=>api.postMessage({action,id,text:q('#prompt').value,model:q('#model').value,mode:q('#mode').value});
-document.querySelectorAll('button').forEach(b=>b.onclick=()=>b.dataset.tab?show(b.dataset.tab):send(({send:'chat',reviewTask:'review'})[b.id]||b.id));
-q('#prompt').onkeydown=e=>{if(e.ctrlKey&&e.key==='Enter')send(({chat:'chat',create:'generate',edit:'patch',review:'review'})[tab])};
-addEventListener('message',({data:{type,value}})=>{
- if(type==='models'){
-   const prior=q('#model').value;
-   q('#model').replaceChildren(...value.map(m=>new Option(m,m)));
-   q('#model').value=value.includes(prior)?prior:value.includes('qwen3.5:4b')?'qwen3.5:4b':value[0];
- }
- if(type==='status')q('#state').textContent=value;
- if(type==='clear')feed.replaceChildren();
- if(type==='start'){element('strong','你',feed);element('pre',value,feed);element('strong','LocalPilot',feed);out=element('pre','',feed);q('#prompt').value=''}
- if(type==='delta'&&out)out.textContent+=value;
- if(type==='busy'){preview.replaceChildren();q('#busy').textContent=value}
- if(type==='result'){q('#busy').textContent='';element('pre',value,feed)}
- if(type==='selection')q('#prompt').value+='\n'+value;
- if(type==='preview'){
-   show('create');preview.replaceChildren();q('#busy').textContent=value.model+' · tests/'+value.id+'/';
-   const confirm=element('button','确认写入 '+value.files.length+' 个文件',preview);
-   confirm.className='primary';confirm.onclick=()=>{confirm.disabled=true;send('save',value.id)};
-   for(const f of value.files){const d=element('details','',preview);d.open=true;element('summary',f.name,d);element('pre',f.content,d)}
- }
- if(type==='saved'){
-   preview.replaceChildren();q('#busy').textContent='';q('#last').hidden=false;
-   q('#last p').textContent=value.target;q('#last small').textContent=value.names.join(' · ')+' · '+value.model;
- }
- if(['delta','result','start'].includes(type))feed.scrollTop=feed.scrollHeight;
+function line(text,cls=''){
+  $('empty')?.remove();const el=add('p',text);el.className=cls;return el;
+}
+function formatReply(){
+  if(!reply||!reply.textContent.includes('```'))return;
+  const parts=reply.textContent.split('```');
+  reply.replaceChildren();
+  parts.forEach((part,i)=>{
+    if(i%2)add('pre',part.replace(/^[\w+-]*\r?\n/,''),reply);
+    else reply.append(document.createTextNode(part));
+  });
+  reply=null;
+}
+function resize(){input.rows=Math.min(10,Math.max(2,input.value.split('\n').length+Math.floor(input.value.length/45)))}
+function running(on){
+  busy=on;$('send').textContent=on?'■':'↑';$('send').title=on?'停止':'发送';
+  model.disabled=$('new').disabled=on;$('state').textContent=on?'处理中…':'';
+}
+function act(action,extra={}){
+  menu.hidden=true;
+  if(busy&&action!=='stop')return;
+  const text=extra.text??input.value.trim();
+  if(['chat','patch','generate','review'].includes(action)){
+    if(!text){input.focus();$('state').textContent='请先输入需求，再选择操作';return}
+    if(action==='chat'&&!extra.text){input.value='';resize()}
+    running(true);
+  }
+  vscode.postMessage({action,text,model:model.value,mode:'Local Only',...extra});
+}
+function button(parent,label,fn){const el=add('button',label,parent);el.onclick=fn}
+for(const [label,action] of Object.entries({'引用文件…':'pick','添加选区':'select','项目文件清单':'list','全文搜索…':'search','生成测试目录文件':'generate','修改选区并预览':'patch','更多操作…':'more'})){
+  button(menu,label,()=>{
+    menu.hidden=true;
+    if(action==='list')return act('chat',{text:'/files'});
+    if(action==='search'){input.value='/search '+input.value;input.focus();return}
+
+    act(action);
+  });
+}
+$('plus').onclick=()=>menu.hidden=!menu.hidden;
+document.addEventListener('click',e=>{if(e.target!==$('plus')&&!menu.contains(e.target))menu.hidden=true});
+$('new').onclick=()=>act('clear');
+$('send').onclick=()=>act(busy?'stop':'chat');
+input.oninput=e=>{resize();if(e.data==='@'&&!e.isComposing&&/(^|\s)@$/.test(input.value)){input.value=input.value.slice(0,-1);act('pick')}};
+input.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();act('chat')}
+  if(e.key==='Escape')menu.hidden=true;
+};
+window.addEventListener('message',({data:{type,value:v}})=>{
+  const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<60;
+  switch(type){
+    case 'action':act(v.action,v.extra);break;
+    case 'models':
+      model.replaceChildren();
+      for(const [label,rows] of [['本地',v.local.map(x=>[x,x])],['API',v.cloud.map(x=>['api:'+x.profile,x.model])]]){
+        const group=add('optgroup','',model);group.label=label;
+        for(const [key,name] of rows)add('option',label+' · '+name,group).value=key;
+      }
+      if(!model.options.length)add('option','离线 · 项目工具可用',model).value='';
+      if([...model.options].some(o=>o.value===v.selected))model.value=v.selected;
+      else if(v.local.includes('qwen3.5:4b'))model.value='qwen3.5:4b';
+      break;
+    case 'start':line(v,'bubble');reply=line('');break;
+    case 'sources':if(v.length){const d=add('details','');add('summary','引用 '+v.length+' 个文件',d);add('pre',v.join('\n'),d);reply.before(d)}break;
+    case 'delta':reply.append(document.createTextNode(v));$('state').textContent='';break;
+    case 'end':formatReply();running(false);break;
+    case 'busy':running(true);$('state').textContent=v;break;
+    case 'clear':log.replaceChildren();input.focus();break;
+    case 'selection':input.value+=v;resize();input.focus();break;
+    case 'preview':
+      line('tests/'+v.id+'/');
+      for(const f of v.files){const d=add('details','');add('summary',f.name,d);add('pre',f.content,d)}
+      button(log,'保存这些文件',()=>act('save',{id:v.id}));break;
+    case 'saved':line('已保存到 '+v.target);button(log,'打开文件位置',()=>act('showFiles'));break;
+    case 'result':line(v);if(v.startsWith('请检查差异'))button(log,'应用修改',()=>act('apply'));break;
+  }
+  if(bottom||type==='start'||type==='result')log.scrollTop=log.scrollHeight;
 });
-show('chat');send('init');
+act('init');
 </script></body></html>

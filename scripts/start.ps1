@@ -12,7 +12,7 @@ foreach ($i in 1..60) {
     if (Test-Path .runtime) {
         $info = (Get-Content .runtime) -split ' '
         $url = "http://127.0.0.1:$($info[1])"
-        try { if ((Invoke-RestMethod "$url/health" -TimeoutSec 2).version -eq '0.4.0') { Write-Output $url; return } } catch {}
+        try { if ((Invoke-RestMethod "$url/health" -TimeoutSec 2).version -eq '0.5.0') { Write-Output $url; return } } catch {}
     }
 }
 throw 'Health check timed out'

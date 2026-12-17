@@ -1,0 +1,12 @@
+[project]
+license = 'MIT'
+name = "localpilot-ai"
+version = "0.3.0"
+requires-python = ">=3.14"
+dependencies = ["fastapi","httpx","psutil","uvicorn","pydantic"]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
+
+

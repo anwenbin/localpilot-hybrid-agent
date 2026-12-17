@@ -7,19 +7,20 @@ import hashlib
 
 root=Path(__file__).resolve().parents[1]
 repo=Repo(str(root))
-stage=root/"data"/"public-0.3"
+stage=root/"data"/"public-0.4"
 stage.mkdir(exist_ok=True,parents=True)
 allowed={"backend","scripts","docs","configs","vscode-extension","examples",".github"}
-archive=root/"data"/"localpilot-hybrid-agent-0.3.0-source.zip"
+archive=root/"data"/"localpilot-hybrid-agent-0.4.0-source.zip"
 with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as bundle:
     for raw,entry in repo.open_index().items():
         name=raw.decode()
         path=Path(name)
         if name in {"HANDOFF.md","PROJECT_STATUS.md"}:
             continue
-        if path.is_absolute() or ".." in path.parts or (len(path.parts)>1 and path.parts[0] not in allowed):
+        reviewed=bool(re.fullmatch(r"tests/localpilot-(0784b532|1f96ed8c)/test_(route|sensitive)\.py",name))
+        if path.is_absolute() or ".." in path.parts or (len(path.parts)>1 and path.parts[0] not in allowed and not reviewed):
             raise ValueError(name)
-        if path.suffix not in {".py",".ps1",".cmd",".md",".js",".toml",".json",".lock",".svg",".yml",".yaml"} and path.name not in {"LICENSE",".gitignore"}:
+        if path.suffix not in {".py",".ps1",".cmd",".md",".js",".toml",".json",".lock",".svg",".yml",".yaml"} and path.name not in {"LICENSE",".gitignore"} and name!="vscode-extension/panel.html":
             raise ValueError(name)
         data=repo[entry.sha].data
         text=data.decode("utf-8-sig")

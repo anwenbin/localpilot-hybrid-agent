@@ -15,3 +15,6 @@
 本机 data/models 为独立模型。先运行 scripts/large.ps1，再启动网关。Dify 新应用 446c91f6-cc2f-49d5-8fbe-e1fb6aa94454 使用 qwen3.5:4b，已发布。首次 HTTP 草稿被内网拦截，data/LocalPilot.yml 含本机令牌禁止上传。当前脚本生成无令牌原生工作流。
 
 0.3.0 本地提交 1b42cc4。公开仓库使用单独清理过的快照，勿推送含本地路径的历史。GitHub 连接器写入被 403 拒绝，网页成功上传根文件和 71 文件 ZIP，展开源码目录未完成。密钥填写入口 configure-deepseek.cmd，未配置时不得声称真实付费测试通过。下轮检查 /api/budget 和可用内存再执行实测。
+
+## 0.4.0
+先读 docs/使用指南.md。真实侧栏已完成生成与确认写入；tests/localpilot-1f96ed8c 是完整未手改样例。scripts/verify-samples.ps1 显式选取审查过的目录。测试后运行 daily.ps1 验证可启动已停止的 Gateway。本机 data/runtime.json 复用先前确认的 Ollama 路径。不要重新输入 Key 或无故计费。后续优先将兼容提示前缀迁移到独立文件协议，补充用户审批的安全测试执行和多项目隔离。

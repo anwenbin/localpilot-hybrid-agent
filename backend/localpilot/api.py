@@ -13,7 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .provider import LocalProvider, OllamaProvider
 from .system import status
-from . import tasks, dify
+from . import tasks, dify, drafts
 from .policy import Ledger, Limits
 import os
 
@@ -43,7 +43,7 @@ async def lifespan(app):
         await app.state.provider.client.aclose()
 
 
-app = FastAPI(title="LocalPilot AI", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="LocalPilot AI", version="0.4.0", lifespan=lifespan)
 app.include_router(tasks.router)
 app.include_router(dify.router)
 
@@ -116,6 +116,13 @@ def routes():
 @app.post("/v1/chat/completions")
 async def chat(body: Chat, request: Request):
     provider: LocalProvider = request.app.state.provider
+    first=body.messages[0]
+    if (not body.stream and not body.tools and len(body.messages)>=2 and isinstance(body.messages[1].get("content"),str) and first.get("role")=="system"
+            and str(first.get("content","")).startswith(drafts.LEGACY_PREFIX)):
+        result=await drafts.generate(provider,body.model_dump(exclude_none=True))
+        history.append(dict(time=datetime.now(timezone.utc).isoformat(),
+                            model=body.model,level="L2",upstream_status=200))
+        return result
     response = await provider.chat(body.model_dump(exclude_none=True))
     history.append(dict(time=datetime.now(timezone.utc).isoformat(),
                         model=body.model, level="L1", upstream_status=response.status_code))

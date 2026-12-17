@@ -1,11 +1,15 @@
 ﻿# LocalPilot AI
 Local First. Cloud When Needed.
 
+**[日常启动、右侧栏、生成测试与架构说明](docs/使用指南.md)** · [架构](ARCHITECTURE.md)
+
+已配置的本机双击 start-localpilot.cmd，打开 VS Code 右侧 LocalPilot。首次安装请先按下方步骤建立环境，启动 Ollama 并安装 VSIX。
+
 Windows 开发预览版，支持本地 Ollama、VS Code 流式聊天、选区编辑与人工确认、独立 Dify 工作流和可选付费顾问。模型权重、运行数据库和凭据均不随源码分发。若下载的是 source.zip 请先解压，并在包含 scripts 的目录执行下方命令。
 
 **DeepSeek** 在项目根目录双击 configure-deepseek.cmd 输入密钥，保存后会发起一次小额付费测试。其他供应商或不希望触发测试时参阅 [密钥与模型切换](docs/cloud.md)。[14B 与 Dify](docs/models.md) 提供独立部署方法。
 
-v0.3.0 是仅供本机使用的 Ollama 网关。Windows PowerShell 在项目根目录执行，首次安装需 Python 3.14 和 pip。已有环境可直接启动。请先保证 Ollama 在 127.0.0.1:11434 运行。
+v0.4.0 是仅供本机使用的 Ollama 网关。Windows PowerShell 在项目根目录执行，首次安装需 Python 3.14 和 pip。已有环境可直接启动。请先保证 Ollama 在 127.0.0.1:11434 运行。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
@@ -28,4 +32,5 @@ OpenAI 客户端 base URL 为 http://127.0.0.1:18080/v1，模型填本地完整�
 [本地任务和预算](docs/tasks.md) · [实测报告](docs/benchmark.md) · [English](docs/usage-en.md) · [发布清单](docs/release.md) · [MIT](LICENSE)
 
 可在 VS Code 机器设置中修改 localpilot.port 并重载窗口。侧栏短期历史在视图销毁时清空。Continue 的独立样例见 examples/continue.yaml，仅做过 Schema 校验。开发工具 backend/check.py 需另装 dulwich==1.2.22。
+
 

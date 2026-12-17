@@ -1,6 +1,8 @@
-﻿const vscode = require("vscode");
+const vscode = require("vscode");
 const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
+const files = require("./files");
+const path = require("node:path");
 
 async function applyReviewedEdit({doc,range,version,replacement}) {
   if(doc.version!==version || doc.isClosed || doc.isDirty)throw Error("文件已变化，请重新生成");
@@ -10,8 +12,11 @@ async function applyReviewedEdit({doc,range,version,replacement}) {
 }
 
 exports.activate = context => {
+
+  context.subscriptions.push(vscode.commands.registerCommand("localpilot.open",()=>vscode.commands.executeCommand("localpilot.chat.focus")));
   context.subscriptions.push(vscode.window.registerWebviewViewProvider("localpilot.chat", {
     resolveWebviewView(view) {
+
       const port=vscode.workspace.getConfiguration("localpilot").get("port",18080);
       const base="http://127.0.0.1:"+port;
       const history=[];
@@ -20,6 +25,7 @@ exports.activate = context => {
       const nonce = crypto.randomBytes(18).toString("hex");
       let controller;
       let pending;
+      let plan;
       const drafts = new Map();
       const scheme = "localpilot-"+nonce;
       const registration = vscode.workspace.registerTextDocumentContentProvider(scheme,{
@@ -32,12 +38,44 @@ exports.activate = context => {
         const r = await fetch(base+path, {redirect:"error", signal:signal||AbortSignal.timeout(10000),
           method:body?"POST":"GET",headers:{"Content-Type":"application/json",
             ...(token?{Authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});
-        if(!r.ok) throw Error("HTTP "+r.status);
+        if(!r.ok) {
+          const err=await r.json().catch(()=>({}));
+          throw Error("HTTP "+r.status+" · "+(err.detail||err.error?.message||"请检查网关和模型"));
+        }
         return r;
       }
-      web.onDidReceiveMessage(async ({action,model,text,mode})=>{
+      web.onDidReceiveMessage(async ({action,model,text,mode,id})=>{
         try {
-          if(action==="init"){
+          if(action==="generate"||action==="example"){
+            if(controller)throw Error("请先停止当前请求");
+            const folders=vscode.workspace.workspaceFolders;
+            if(!vscode.workspace.isTrusted||folders?.length!==1||folders[0].uri.scheme!=="file")
+              throw Error("请打开一个受信任的本地文件夹");
+            const goal=action==="example"?files.sample:text;
+            controller=new AbortController();
+            plan=null;
+            post("busy","正在使用 "+model+" 生成文件…");
+            try {
+              plan=await files.propose(folders[0].uri.fsPath,goal,model,request,AbortSignal.any([controller.signal,AbortSignal.timeout(180000)]));
+              post("preview",{id:plan.directory,files:plan.files,model});
+            } finally {controller=null;}
+          } else if(action==="save"){
+            const chosen=plan;
+            if(!chosen||chosen.directory!==id)throw Error("预览已过期，请重新生成");
+            plan=null;
+            if(!vscode.workspace.isTrusted||await fs.realpath(vscode.workspace.workspaceFolders[0].uri.fsPath)!==chosen.root)
+              throw Error("工作区发生变化");
+            const target=await files.save(chosen);
+            const receipt={target,names:chosen.files.map(f=>f.name),model:chosen.model,time:new Date().toISOString()};
+            await context.workspaceState.update("lastReceipt",receipt);
+            post("saved",receipt);
+          } else if(action==="showFiles"){
+            const receipt=context.workspaceState.get("lastReceipt");
+            if(!receipt)throw Error("当前项目尚未生成文件");
+            await vscode.commands.executeCommand("revealInExplorer",vscode.Uri.file(path.join(receipt.target,receipt.names[0])));
+          } else if(action==="init"){
+            const receipt=context.workspaceState.get("lastReceipt");
+            if(receipt)post("saved",receipt);
             const list=await (await request("/api/models/status")).json();
             post("models",list.installed.filter(m=>m.capabilities?.includes("completion")).map(m=>m.name));
             const sys=await (await request("/api/system/status")).json();
@@ -144,43 +182,16 @@ exports.activate = context => {
             const item=await (await (["review","refresh"].includes(action)?request(path,null,key):request(path+"/"+action,{},key))).json();
             post("result",item.state+"\n"+item.result);
           }
-        } catch(e){post("result",e.message);}
+        } catch(e){post("result",e.message==="fetch failed"?"网关未连接，请运行 start-localpilot.cmd 后刷新":e.message);}
       });
-      web.html=`<!doctype html><html lang="zh"><head><meta charset="utf-8">
-      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
-      <style nonce="${nonce}">body{padding:14px;color:var(--vscode-foreground)}small{color:var(--vscode-descriptionForeground)}
-      pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;min-height:90px}
-      textarea,select{width:100%;box-sizing:border-box;padding:9px;background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-focusBorder);margin:10px 0}
-      button{border:0;border-radius:3px;margin:3px 1px;padding:6px 9px;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);cursor:pointer}
-      button:first-of-type{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}</style></head>
-      <body><small id="state">Local Only</small><select aria-label="模型"></select>
-      <section aria-live="polite"></section><textarea rows="6" placeholder="输入问题或加入当前选区"></textarea>
-      <button id="chat">发送</button><button id="stop">停止</button><button id="select">加入选区</button><button id="init">刷新资源</button>
-      <button id="clear">清空对话</button><button id="events">任务记录</button>
-      <h4>选区编辑</h4><button id="patch">预览修改</button><button id="apply">应用差异</button>
-      <h4>只读审查</h4><select id="mode" aria-label="审查模式"><option>Local Only</option><option>Economy</option><option>Balanced</option><option>Performance</option></select>
-      <button id="connect">连接</button><button id="review">新任务</button><button id="refresh">查看结果</button>
-      <button id="pause">暂停</button><button id="resume">恢复</button><button id="cancel">取消</button><button id="approve">验收</button>
-      <script nonce="${nonce}">
-      const api=acquireVsCodeApi(),q=s=>document.querySelector(s);
-      const append=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;q('section').append(el);return el};
-      let out;
-      document.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-        api.postMessage({action:b.id,text:q('textarea').value,model:q('select').value,mode:q('#mode').value});
-      });
-      addEventListener('message',({data:{type,value}})=>{
-        if(type==='models')q('select').replaceChildren(...value.map(m=>new Option(m,m)));
-        if(type==='status')q('#state').textContent=value;
-        if(type==='clear')q('section').replaceChildren();
-        if(type==='start'){append('strong','你');append('pre',value);append('strong','LocalPilot');out=append('pre','');q('textarea').value='';}
-        if(type==='delta'&&out)out.textContent+=value;
-        if(type==='result')append('pre',value);
-        if(type==='selection')q('textarea').value+='\\n'+value;
-      });
-      q('#init').click();
-      </script></body></html>`;
+      web.html=require('node:fs').readFileSync(path.join(context.extensionPath,'panel.html'),'utf8').replaceAll('__NONCE__',nonce);
     }
-  }));
+  },{webviewOptions:{retainContextWhenHidden:true}}));
+  if(context.extensionMode===vscode.ExtensionMode.Production && vscode.workspace.workspaceFolders?.length===1 && !context.workspaceState.get('introduced')){
+    const folder=vscode.workspace.workspaceFolders[0].uri;
+    if(folder.scheme==='file' && require('node:fs').existsSync(path.join(folder.fsPath,'backend','localpilot','api.py'))){
+      vscode.commands.executeCommand('localpilot.chat.focus').then(()=>context.workspaceState.update('introduced',true),()=>{});
+    }
+  }
   if(context.extensionMode===vscode.ExtensionMode.Test)return {applyReviewedEdit};
 };
-

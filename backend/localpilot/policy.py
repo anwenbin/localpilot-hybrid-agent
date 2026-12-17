@@ -53,9 +53,16 @@ class Ledger:
 
     def status(self):
         with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN")
             d,m = self.totals(db)
+            reserved,inputs,outputs,cached=db.execute("""
+                SELECT coalesce(sum(CASE WHEN settled=0 THEN cost ELSE 0 END),0),
+                       coalesce(sum(input),0),coalesce(sum(output),0),coalesce(sum(cached),0)
+                FROM spend WHERE day LIKE ?""",(datetime.now().strftime("%Y-%m")+"%",)).fetchone()
         cfg = self.limits
         return dict(**cfg.model_dump(),unknown_price_policy="deny_auto",
+                    monthly_reserved_cny=reserved/1e6,monthly_settled_estimate_cny=(m-reserved)/1e6,
+                    monthly_tokens=dict(input=inputs,output=outputs,cached=cached),
                     daily=d/1e6,monthly=m/1e6,remaining=max(0,cfg.monthly_budget_cny-m/1e6),
                     warning=d>=cfg.daily_warning_cny*1e6 or m>=cfg.monthly_budget_cny*cfg.monthly_warning_ratio*1e6)
 

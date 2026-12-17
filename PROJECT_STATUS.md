@@ -18,3 +18,6 @@ VS Code 1.151.0 的独立配置安装 VSIX 成功，扩展开发宿主已激活�
 
 ## 0.3.0 发布核验
 GitHub https://github.com/anwenbin/localpilot-hybrid-agent 根目录和完整源码 ZIP 已公开，网页上传展开目录中断。源码包 71 文件，SHA-256 1ecd8227ad6dda5125b632d3852fc5d759f5f4042deef922533d9471445f8c6c，公网回读一致，解压后使用已有 venv 验证 21 项通过。VSIX 已在独立编辑器目录安装验证。常用 VS Code 未改动。DeepSeek 未配置，预算使用 0。Dify 直接使用 Ollama，关闭思考输出后测试 11+31 返回 42。14B 下载和摘要校验成功，未测试推理。
+
+## 0.4.0 当前本机
+默认 VS Code 已安装 localpilot-local.localpilot-ai@0.4.0，真实右侧栏选择 qwen3.5:4b 写入两批测试。第一批多余引号已修复，第二批四项无需修改。后端 23、生成用例 6、扩展文件安全 3 均通过。真实 DeepSeek Flash 测试返回输入 26、输出 1，单次估算 0.000060 元。另有历史预留 0.004646 元待核对。可用 RAM 波动低于 1 GiB，暂不加载 14B。线上 0.3.0 ZIP 与本地 0.4.0 分开。

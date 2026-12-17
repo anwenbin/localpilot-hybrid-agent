@@ -32,6 +32,9 @@ def test_ledger(tmp_path):
     assert len(ids)==2
     ledger.settle(ids[0],100000,10,30,1)
     assert ledger.status()["monthly"]==.35
+    assert ledger.status()["monthly_reserved_cny"]==.25
+    assert ledger.status()["monthly_settled_estimate_cny"]==.1
+    assert ledger.status()["monthly_tokens"]==dict(input=10,output=30,cached=1)
     with pytest.raises(ValueError):
         ledger.settle(ids[0],0,0,0,0)
     for value in [None,310000,-1]:

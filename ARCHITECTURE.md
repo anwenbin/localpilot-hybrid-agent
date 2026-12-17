@@ -5,3 +5,29 @@ FastAPI + Pydantic 校验请求，HTTPX 异步转发到固定回环地址，禁�
 ## 0.2 设计更新
 SQLite 存储状态事件、任务结果和微元账本，BEGIN IMMEDIATE 串行化并发预留。FTS5 在独立数据库按白名单索引。Agent 单并发，超时 150 秒，恢复时重新执行，避免并发加载大模型。顾问适配器禁用环境代理，按主机、单任务授权、敏感信息和预算检查；当前自动升级仅覆盖连续不完整的输出。MockTransport 隔离测试。工具层仅允许固定命令。VS Code 原生 JS 扩展无前端运行依赖，CSP nonce、textContent、SecretStorage 和原生 Diff，延后 Markdown。MIT 许可已由用户授权代选。
 0.3 将独立 11439 与共享 11434 合并发现。顾问密钥按 HTTPS API 地址隔离，配置文件每次使用重新读取。Dify 使用原生 Ollama 插件以保留 SSRF 防护。
+
+## 0.4.0 从输入到文件
+
+```mermaid
+flowchart TD
+  View[VS Code 右侧 Webview] --> Ext[扩展宿主]
+  Ext -->|本机 HTTP| API[FastAPI 18080]
+  API -->|对话和编辑| Local[Ollama 11434]
+  API -->|独立服务和内存检查| Large[Ollama 11439]
+  API -->|新建文件| Validate[结构化生成与语法检查]
+  Validate --> Local
+  Validate -->|返回源码预览| Ext
+  Ext -->|用户确认后排他写入| Files[工作区 tests 新目录]
+  API -->|带本机令牌的审查| Tasks[任务状态机]
+  Tasks --> Local
+  Tasks -->|用户同意且本地重复失败| Gate[敏感检查与预算预留]
+  Gate --> Cloud[DeepSeek 或兼容供应商]
+  Cloud -->|建议返回本地复核| Tasks
+  Tasks --> DB[(SQLite 任务与事件)]
+  Gate --> DB
+  Dify[独立 Dify 应用] --> Local
+```
+
+视图通过 package.json 的 secondarySidebar 注册，panel.html 使用 CSP 和文本节点展示模型回复。extension.js 处理 SSE、取消、内存历史、选区差异和审查状态。files.js 拒绝路径分隔符、设备名和重复名称，创建随机子目录，使用 wx 防止覆盖。后端 drafts.py 对已安装扩展的专用提示前缀启用按行 JSON Schema 生成。示例请求拆为两份，逐个验证并有限重试，Python 仅编译不执行。语法正确无法保证逻辑正确。模型从不直接控制文件系统。
+
+启动经过 start-localpilot.cmd 和 scripts/daily.ps1。系统密钥与主机路径不随仓库分发。费用统计使用整数微元，SQLite 在事务内预留与结算，统计页拆分待结算预留和按已知用量计算的估算。

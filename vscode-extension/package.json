@@ -2,8 +2,8 @@
   "name": "localpilot-ai",
   "displayName": "LocalPilot AI",
   "publisher": "localpilot-local",
-  "description": "Local coding chat and read-only reviews",
-  "version": "0.3.0",
+  "description": "Local-first coding assistant with reviewed file creation and optional cloud advice",
+  "version": "0.4.0",
   "engines": {
     "vscode": "^1.110.0"
   },
@@ -12,7 +12,9 @@
     "LICENSE",
     "extension.js",
     "pilot.svg",
-    "README.md"
+    "README.md",
+    "files.js",
+    "panel.html"
   ],
   "main": "./extension.js",
   "categories": [
@@ -25,7 +27,7 @@
   },
   "contributes": {
     "viewsContainers": {
-      "activitybar": [
+      "secondarySidebar": [
         {
           "id": "localpilot",
           "title": "LocalPilot",
@@ -54,6 +56,15 @@
           "description": "Local gateway port. Reload window to apply."
         }
       }
-    }
-  }
+    },
+    "commands": [
+      {
+        "command": "localpilot.open",
+        "title": "LocalPilot: \u6253\u5f00\u53f3\u4fa7\u52a9\u624b"
+      }
+    ]
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ]
 }

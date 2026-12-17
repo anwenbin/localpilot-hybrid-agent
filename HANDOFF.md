@@ -13,3 +13,5 @@
 ## 补充验证
 首个检查点 736fc56。之后新增端口竞争和只读多工具任务测试，18 项通过。scripts/l0_smoke.py 用不存在的模型完成列表、搜索、GPU 三步。scripts/cancel_smoke.py 验证断开 SSE 后仍能推理。scripts/continue_check.py 采用已有 Anaconda 的 PyYAML、jsonschema 验证 examples/continue.yaml，未修改 Continue 用户配置。扩展重打包并隔离安装，宿主测试真实文档编辑、过期保护与撤销均通过。网关已重启。
 本机 data/models 为独立模型。先运行 scripts/large.ps1，再启动网关。Dify 新应用 446c91f6-cc2f-49d5-8fbe-e1fb6aa94454 使用 qwen3.5:4b，已发布。首次 HTTP 草稿被内网拦截，data/LocalPilot.yml 含本机令牌禁止上传。当前脚本生成无令牌原生工作流。
+
+0.3.0 本地提交 1b42cc4。公开仓库使用单独清理过的快照，勿推送含本地路径的历史。GitHub 连接器写入被 403 拒绝，网页成功上传根文件和 71 文件 ZIP，展开源码目录未完成。密钥填写入口 configure-deepseek.cmd，未配置时不得声称真实付费测试通过。下轮检查 /api/budget 和可用内存再执行实测。

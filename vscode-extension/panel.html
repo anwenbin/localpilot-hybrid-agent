@@ -15,6 +15,7 @@ p,pre,summary{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
 .bubble{margin:20px 0 12px auto;width:fit-content;max-width:92%;padding:8px 13px;border-radius:16px}
 pre{padding:9px;font:12px/1.55 var(--vscode-editor-font-family);border-radius:8px;user-select:text}
 details,small,#state{font-size:12px;color:var(--vscode-descriptionForeground)}summary{cursor:pointer}
+.source{display:block;text-align:left;color:var(--vscode-textLink-foreground);max-width:100%;overflow-wrap:anywhere}
 footer{position:relative;border:1px solid var(--vscode-input-border,var(--vscode-widget-border,#8886));border-radius:16px;padding:8px;background:var(--vscode-input-background)}
 footer:focus-within{border-color:var(--vscode-focusBorder)}
 textarea{outline:none!important;width:100%;resize:none;padding:5px;max-height:32vh}
@@ -36,7 +37,7 @@ select{min-width:0;max-width:calc(100% - 76px);font-size:12px}option,optgroup{ba
 <script nonce="__NONCE__">
 const vscode=acquireVsCodeApi(),$=id=>document.getElementById(id);
 const log=$('log'),input=$('input'),model=$('model'),menu=$('menu');
-let busy=false,reply;
+let busy=false,reply,origin,citations;
 function add(tag,text,parent=log){
   const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
 }
@@ -92,22 +93,56 @@ window.addEventListener('message',({data:{type,value:v}})=>{
   const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<60;
   switch(type){
     case 'action':act(v.action,v.extra);break;
-    case 'models':
+    case 'models': {
       model.replaceChildren();
-      for(const [label,rows] of [['本地',v.local.map(x=>[x,x])],['API',v.cloud.map(x=>['api:'+x.profile,x.model])]]){
+      for(const [label,rows] of [['本地',v.local.map(x=>[x.name,x.name,x.unavailable_reason])],['API',v.cloud.map(x=>['api:'+x.profile,x.model])]]){
         const group=add('optgroup','',model);group.label=label;
-        for(const [key,name] of rows)add('option',label+' · '+name,group).value=key;
+        for(const [key,name,reason] of rows){
+          const option=add('option',label+' · '+name+(reason?'（暂不可用）':''),group);
+          option.value=key;option.disabled=Boolean(reason);option.title=reason||'';
+        }
       }
-      if(!model.options.length)add('option','离线 · 项目工具可用',model).value='';
-      if([...model.options].some(o=>o.value===v.selected))model.value=v.selected;
-      else if(v.local.includes('qwen3.5:4b'))model.value='qwen3.5:4b';
+      const enabled=[...model.options].filter(o=>!o.disabled);
+      if(enabled.some(o=>o.value===v.selected))model.value=v.selected;
+      else if(!v.selected&&enabled.some(o=>o.value==='qwen3.5:4b'))model.value='qwen3.5:4b';
+      else if(!v.selected&&enabled.some(o=>!o.value.startsWith('api:')))model.value=enabled.find(o=>!o.value.startsWith('api:')).value;
+      else{
+        add('option',enabled.length?'请选择模型':'离线 · 项目工具可用',model).value='';
+        model.value='';
+      }
       break;
-    case 'start':line(v,'bubble');reply=line('');break;
-    case 'sources':if(v.length){const d=add('details','');add('summary','引用 '+v.length+' 个文件',d);add('pre',v.join('\n'),d);reply.before(d)}break;
+    }
+    case 'start':
+      line(v,'bubble');origin=add('small','');citations=add('details','');citations.hidden=true;reply=line('');
+      break;
+    case 'origin':if(origin)origin.textContent=v;break;
+    case 'sources':
+      if(!citations)break;
+      citations.replaceChildren();citations.hidden=!v.length;
+      if(v.length){
+        add('summary','查看引用 · '+new Set(v.map(r=>r.path)).size+' 个文件',citations);
+        for(const ref of v){
+          const link=add('button',ref.path+':'+ref.line,citations);
+          link.className='source';link.onclick=()=>act('openSource',{id:ref.id});
+        }
+      }
+      break;
     case 'delta':reply.append(document.createTextNode(v));$('state').textContent='';break;
     case 'end':formatReply();running(false);break;
     case 'busy':running(true);$('state').textContent=v;break;
-    case 'clear':log.replaceChildren();input.focus();break;
+    case 'clear':log.replaceChildren();reply=origin=citations=null;input.focus();break;
+    case 'batch': {
+      const d=add('details','');d.open=true;
+      add('summary','待审查改动 · '+v.names.length+' 个文件',d);
+      v.names.forEach((name,index)=>button(d,'查看差异 · '+name,()=>act('diffBatch',{id:{batch:v.id,index}})));
+      button(d,'应用这批改动',()=>act('applyBatch',{id:v.id}));
+      break;
+    }
+    case 'applied':
+      line('已应用 '+v.count+' 个文件。已有文件请检查并保存后再运行测试。');
+      button(log,'运行项目测试…',()=>act('test'));
+      button(log,'撤销这批改动',()=>act('undoBatch',{id:v.id}));
+      break;
     case 'selection':input.value+=v;resize();input.focus();break;
     case 'preview':
       line('tests/'+v.id+'/');

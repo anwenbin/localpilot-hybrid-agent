@@ -40,3 +40,14 @@ def test_ledger(tmp_path):
     for value in [None,310000,-1]:
         with pytest.raises(PermissionError):
             ledger.reserve("a",value)
+
+
+def test_monthly_stop_ratio_blocks_spend_at_configured_threshold(tmp_path):
+    ledger = Ledger(tmp_path/"ratio.db", Limits(monthly_budget_cny=1, monthly_stop_ratio=.5))
+    ledger.reserve("first", 250000)
+    with pytest.raises(PermissionError, match="Budget exceeded"):
+        ledger.reserve("second", 250001)
+    ledger.reserve("second", 250000)
+    with pytest.raises(PermissionError, match="Budget exceeded"):
+        ledger.reserve("third", 1)
+    assert ledger.status()["monthly_reserved_cny"] == .5

@@ -1,24 +1,24 @@
 import logging
+import os
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Literal
+from uuid import uuid4
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, Depends
-from uuid import uuid4
-from .advisor import metered
-from .policy import sensitive
+import psutil
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .provider import LocalProvider, OllamaProvider
+from .advisor import Pricing, estimate, metered
+from .policy import Ledger, Limits, sensitive, sensitive_workspace
+from .provider import LocalProvider, OllamaProvider, TRIAL_MEMORY_MINIMUM
 from .system import status
 from . import tasks, dify, drafts
-from .policy import Ledger, Limits
-import os
 
 
 class Chat(BaseModel):
@@ -46,7 +46,7 @@ async def lifespan(app):
         await app.state.provider.client.aclose()
 
 
-app = FastAPI(title="LocalPilot AI", version="0.5.0", lifespan=lifespan)
+app = FastAPI(title="LocalPilot AI", version="0.6.0", lifespan=lifespan)
 app.include_router(tasks.router)
 app.include_router(dify.router)
 
@@ -96,7 +96,17 @@ async def providers():
 @app.get("/api/models/status")
 async def inventory():
     p = app.state.provider
-    return dict(installed=await p.models(), running=await p.running())
+    running = await p.running()
+    installed = []
+    for model in await p.models():
+        reason = None
+        if model.get("local_port")==11439:
+            if any(m.get("local_port")==11434 for m in running):
+                reason = "共享 Ollama 正在使用，稍后刷新模型"
+            elif psutil.virtual_memory().available<TRIAL_MEMORY_MINIMUM:
+                reason = "14B 试运行需要至少 5 GiB 可用内存"
+        installed.append(dict(model,unavailable_reason=reason))
+    return dict(installed=installed,running=running)
 
 
 @app.get("/v1/models")
@@ -108,7 +118,9 @@ async def models():
 
 @app.get("/api/budget")
 def budget():
-    return dict(cloud_enabled=bool(tasks.credentials.configured()),cloud_model=tasks.credentials.configured(),**app.state.ledger.status())
+    profile = tasks.credentials.selected()
+    return dict(cloud_enabled=bool(tasks.credentials.configured()),cloud_model=tasks.credentials.configured(),
+                cloud_base=profile.base if profile else os.getenv("LP_CLOUD_BASE"),**app.state.ledger.status())
 
 
 class CloudChat(BaseModel):
@@ -116,6 +128,7 @@ class CloudChat(BaseModel):
     model: str
     base: str
     prompt: str = Field(min_length=1,max_length=16000)
+    workspace: bool = False
 
 
 @app.get("/api/cloud/models")
@@ -124,16 +137,32 @@ def cloud_models():
             tasks.credentials.profiles().items() if p.location().is_file()]
 
 
-@app.post("/api/cloud/chat",dependencies=[Depends(tasks.auth)])
-async def cloud_chat(body:CloudChat):
+def chat_profile(body):
     p=tasks.credentials.profiles().get(body.profile)
     if not p or (p.model,p.base)!=(body.model,body.base) or not p.location().is_file():
         raise HTTPException(409,"接口配置已变化，请刷新")
-    if sensitive(body.prompt) or len(body.prompt.encode())>16000:
+    blocked = sensitive_workspace(body.prompt) if body.workspace else sensitive(body.prompt)
+    if blocked or len(body.prompt.encode())>16000:
         raise HTTPException(400,"内容敏感或过长，请使用本地模型")
+    return p
+
+
+@app.post("/api/cloud/preview",dependencies=[Depends(tasks.auth)])
+def cloud_preview(body:CloudChat):
+    p=chat_profile(body)
+    pricing=Pricing(p.input,p.output,p.cached,p.fx)
+    return {"reserve_cny":estimate(body.prompt,pricing,1024)/1e6}
+
+
+@app.post("/api/cloud/chat",dependencies=[Depends(tasks.auth)])
+async def cloud_chat(body:CloudChat):
+    p=chat_profile(body)
     try:
         client,pricing=p.client()
-        reply=await metered(uuid4().hex,body.prompt,client,app.state.ledger,pricing,"chat",1024)
+        reply=await metered(uuid4().hex,body.prompt,client,app.state.ledger,pricing,
+                            "workspace" if body.workspace else "chat",1024)
+        if body.workspace:
+            return {"answer":reply["advice"],"estimated_cny":reply["estimated_cny"]}
         return {"answer":reply["advice"]}
     except PermissionError as exc:
         raise HTTPException(403,str(exc)) from exc

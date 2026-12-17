@@ -30,7 +30,7 @@ def initialise():
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, body TEXT, state TEXT, result TEXT)")
         db.execute("CREATE TABLE IF NOT EXISTS events(id TEXT,state TEXT,time TEXT DEFAULT CURRENT_TIMESTAMP)")
-        db.execute("UPDATE tasks SET state='Paused' WHERE state LIKE 'Tool/%' OR state IN ('Planning','RunningLocal','Validating','RequestingCloudAdvice','Created','Retrying')")
+        db.execute("UPDATE tasks SET state='Paused' WHERE state LIKE 'Tool/%' OR state IN ('Planning','RunningLocal','Validating','RequestingCloudAdvice','CloudAdviceReceived','Created','Retrying')")
 
 
 def auth(authorization: str = Header("")):
@@ -49,6 +49,8 @@ class Task(BaseModel):
     mode: Literal["Local Only","Economy","Balanced","Performance"]="Economy"
     allow_advisor: bool=False
     expected_advisor: str | None=None
+    expected_advisor_base: str | None=None
+    workspace_context: str = Field("",max_length=4200)
     checks: list[Literal["get_system_status","get_gpu_status","list_directory","search_text"]] = Field(default_factory=list,max_length=4)
     search: str = Field("",max_length=80)
     tools_only: bool=False
@@ -136,8 +138,9 @@ async def execute(key,task,provider,ledger):
                     return
                 change(key,"Completed",json.dumps(observations,ensure_ascii=False))
                 return
-            source = read_source(ROOT,task.path) if task.path else ""
-            context=json.dumps(dict(goal=task.goal,source=source,observations=observations),ensure_ascii=False)
+            source = task.workspace_context or (read_source(ROOT,task.path) if task.path else "")
+            context=json.dumps(dict(goal=task.goal,source=source,observations=observations),ensure_ascii=False,
+                               separators=(",",":"))
             if len(context.encode())>8000:
                 change(key,"Failed","Context exceeds 8000 bytes")
                 return
@@ -176,11 +179,13 @@ async def execute(key,task,provider,ledger):
                 else:
                     prices=Pricing(*(Decimal(os.environ["LP_PRICE_"+field]) for field in ("INPUT","OUTPUT","CACHED")))
                     advisor=OpenAICompatibleProvider(os.environ["LP_CLOUD_BASE"],os.environ["LP_CLOUD_MODEL"])
-                if task.expected_advisor and advisor.model!=task.expected_advisor:
+                if ((task.expected_advisor and advisor.model!=task.expected_advisor) or
+                        (task.expected_advisor_base and advisor.url!=task.expected_advisor_base.rstrip("/")+"/chat/completions")):
                     change(key,"Failed","Advisor changed. Review the new model first.")
                     return
                 answer=await consult(task.mode,key,task.goal,errors,advisor,ledger,prices)
                 if answer.get("advice"):
+                    change(key,"CloudAdviceReceived")
                     change(key,"RunningLocal")
                     messages.append(dict(role="user",content=json.dumps({"untrusted_advice":answer["advice"][:1500]})))
                     response=await provider.chat(dict(model=task.model,messages=messages,stream=False,

@@ -5,6 +5,7 @@ from typing import Protocol
 import httpx
 from fastapi import HTTPException
 
+TRIAL_MEMORY_MINIMUM = 5 * 1024**3
 
 class LocalProvider(Protocol):
     async def models(self) -> list[dict]: ...
@@ -54,7 +55,7 @@ class OllamaProvider:
         if extra:
             if await self.inventory("/api/ps"):
                 raise HTTPException(409,"Shared Ollama busy. Retry after unloading.")
-            if psutil.virtual_memory().available<5*1024**3:
+            if psutil.virtual_memory().available<TRIAL_MEMORY_MINIMUM:
                 raise HTTPException(503,"14B requires at least 5 GiB available RAM for this trial")
         elif os.getenv("LP_EXTRA_OLLAMA")=="1":
             try:

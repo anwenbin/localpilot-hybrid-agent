@@ -22,3 +22,7 @@
 ## 0.5.0 · 2026-12-17
 
 侧栏入口见 docs/使用指南.md。安装 VSIX 后旧窗口需重新加载。编辑器测试在独立配置中打开当前项目，向测试面板发送 /read 并验证渲染、编辑和撤销。
+
+## 0.6.0
+
+重新打包后使用 scripts/verify-samples.ps1、scripts/editor-test.ps1 以及 scripts/explore-smoke.js。默认 VS Code 旧窗口须重新加载。

@@ -24,6 +24,10 @@ def test_cloud_chat(monkeypatch):
         c.headers["Authorization"]="Bearer "+tasks.KEY.read_text().strip()
         assert c.post(route,json={**payload,"base":"https://invalid.example"}).status_code==409
         assert c.post(route,json={**payload,"prompt":"password=demo"}).status_code==400
+        assert c.post("/api/cloud/preview",json={**payload,"workspace":True,"prompt":"def reset_password(): pass"}).json()["reserve_cny"]>0
+        assert c.post("/api/cloud/preview",json={**payload,"workspace":True,"prompt":"password=demo"}).status_code==400
+        assert c.get("/api/budget").json()["monthly"]==0
+        assert c.post(route,json={**payload,"workspace":True}).json()=={"answer":"response","estimated_cny":0.000023}
         assert c.post(route,json=payload).json()=={"answer":"response"}
         assert c.get("/api/budget").json()["monthly"]>0
 

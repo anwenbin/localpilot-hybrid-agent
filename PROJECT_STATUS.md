@@ -27,3 +27,9 @@ GitHub https://github.com/anwenbin/localpilot-hybrid-agent 根目录和完整源
 当前侧栏和网关使用 0.5.0。运行 scripts/verify-samples.ps1 与 scripts/editor-test.ps1。真实 4B 模型按指定路径读取断言返回 L1 和 L5，API 对话使用模拟供应商验证。
 
 验证通过 30 项 Python 测试和 5 项 Node 测试，独立 VS Code 面板显示 5 个选项，工作区列出 92 个文件。默认用户已安装 0.5.0。
+
+## 0.6.0
+
+0.6.0 本机功能见使用指南。API 使用模拟供应商复测，网关升级到 0.6.0。
+
+31 项 Python 测试和 6 项 Node 测试通过。真实 4B 模型两轮正确定位月度封顶公式。独立 VS Code 实测右侧栏模型列表和本机来源、多文件应用和撤销，以及通过任务运行 pytest（退出码 0）。默认 VS Code 已安装 0.6.0。

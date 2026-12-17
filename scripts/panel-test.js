@@ -6,6 +6,7 @@ window.addEventListener('message',({data})=>{
     $('send').click();
   }
   if(data.type==='delta'){
+    if(!log.textContent.includes('本机文件工具'))throw Error('File tool origin not displayed');
     vscode.postMessage({action:'panelTest',text:model.options.length+'|'+log.textContent});
   }
 });

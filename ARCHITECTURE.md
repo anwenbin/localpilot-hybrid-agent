@@ -35,3 +35,7 @@ flowchart TD
 ## 0.5.0 · 2026-12-17
 
 扩展 workspace.js 在 VS Code 扩展宿主遍历本地工作区，按忽略规则过滤并从打开的文档或磁盘读取。面板只接收文本。普通本地聊天走 /v1/chat/completions。选择 API 后按次预览，使用网关认证调用 /api/cloud/chat。服务端核对配置、敏感内容和预算，再通过 OpenAI 兼容供应商结算。审查任务仍单独运行。
+
+## 0.6.0
+
+explore.js 复用当前工作区清单，运行有限次数的只读查询。审查任务接收当前 VS Code 工作区的证据快照，旧 API 的显式项目路径保留。changes.js 在 VS Code 宿主预检原文、路径和文件版本，使用 WorkspaceEdit 批量写入并撤销。project-tests.js 由用户选择 VS Code 任务或项目虚拟环境中的 pytest 文件。服务端负责 API 预检、预算和结算。

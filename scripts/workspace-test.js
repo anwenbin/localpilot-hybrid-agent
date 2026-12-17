@@ -28,3 +28,29 @@ test('composer script parses',async()=>{
   const html=await fs.readFile('vscode-extension/panel.html','utf8');
   new (require('node:vm').Script)(html.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1]);
 });
+
+test('exploration searches, reads actual budget code, then returns a patch proposal',async()=>{
+  const {explore}=require('../vscode-extension/explore');
+  let step=0, references=[];
+  const result=await explore({
+    roots:[{path:process.cwd(),name:'LocalPilot'}],
+    input:'查找预算上限并补齐测试',history:[],signal:new AbortController().signal,
+    onRead:paths=>references=paths,
+    ask:async prompt=>{
+      const data=JSON.parse(prompt);
+      switch(step++){
+        case 0:return JSON.stringify({tool:'search',query:'monthly_stop_ratio'});
+        case 1:
+          assert.match(data.observations[0].result,/policy\.py/);
+          return JSON.stringify({tool:'read',path:'backend/localpilot/policy.py',from:80,to:95});
+        default:
+          assert.match(data.observations[1].result,/Budget exceeded/);
+          return JSON.stringify({answer:'预算上限来自 policy.py',edits:[{path:'backend/tests/test_policy.py',find:'original',replace:'test'}]});
+      }
+    }
+  });
+  assert.equal(step,3);
+  assert.match(result.answer,/预算上限/);
+  assert.equal(result.edits[0].path,'backend/tests/test_policy.py');
+  assert.ok(references.some(item=>item.path==='backend/localpilot/policy.py'&&item.line===80));
+});

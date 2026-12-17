@@ -23,6 +23,17 @@ def sensitive(text):
                           r"private key|sk-[\w-]+|(?:\d[ -]?){13,19}|客户|身份证|密码|://[^/ ]+:[^/ ]+@)", text))
 
 
+def sensitive_workspace(text):
+    # Inspect literal values and recognizable credentials while permitting common source identifiers.
+    text = text.replace(r'\"', '"').replace(r"\n", "\n")
+    return bool(re.search(
+        r"(?i)(?:-{5}BEGIN [^\n]{0,50}PRIVATE KEY-----|\bsk-[\w-]{8,}|"
+        r"\b(?:gh[pousr]_|github_pat_|xox[baprs]-)[\w-]{8,}|"
+        r"\bbearer\s+[\w.~/+=-]{12,}|://[^/\s:]+:[^/\s@]+@|"
+        r"\b(?:password|passwd|api[_ -]?key|secret|token)[\"']?\s*[:=]\s*(?:[\"'][^\s\"']+[\"']|[\w.-]+(?=[\s,;}]|$))|"
+        r"(?:\d[ -]?){13,19}|客户|身份证|密码)", text))
+
+
 def route(mode, failures, *, complex_task=False, sensitive_data=False, allowed=False, advised=False):
     if mode not in {"Local Only","Economy","Balanced","Performance"}:
         raise ValueError("mode")

@@ -7,10 +7,10 @@ import hashlib
 
 root=Path(__file__).resolve().parents[1]
 repo=Repo(str(root))
-stage=root/"data"/"public-0.5"
+stage=root/"data"/"public-0.6"
 stage.mkdir(exist_ok=True,parents=True)
 allowed={"backend","scripts","docs","configs","vscode-extension","examples",".github"}
-archive=root/"data"/"localpilot-hybrid-agent-0.5.0-source.zip"
+archive=root/"data"/"localpilot-hybrid-agent-0.6.0-source.zip"
 with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as bundle:
     for raw,entry in repo.open_index().items():
         name=raw.decode()

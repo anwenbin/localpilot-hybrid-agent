@@ -4,3 +4,4 @@ FastAPI + Pydantic 校验请求，HTTPX 异步转发到固定回环地址，禁�
 
 ## 0.2 设计更新
 SQLite 存储状态事件、任务结果和微元账本，BEGIN IMMEDIATE 串行化并发预留。FTS5 在独立数据库按白名单索引。Agent 单并发，超时 150 秒，恢复时重新执行，避免并发加载大模型。顾问适配器禁用环境代理，按主机、单任务授权、敏感信息和预算检查；当前自动升级仅覆盖连续不完整的输出。MockTransport 隔离测试。工具层仅允许固定命令。VS Code 原生 JS 扩展无前端运行依赖，CSP nonce、textContent、SecretStorage 和原生 Diff，延后 Markdown。MIT 许可已由用户授权代选。
+0.3 将独立 11439 与共享 11434 合并发现。顾问密钥按 HTTPS API 地址隔离，配置文件每次使用重新读取。Dify 使用原生 Ollama 插件以保留 SSRF 防护。

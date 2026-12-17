@@ -1,4 +1,4 @@
-﻿import logging
+import logging
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -13,7 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .provider import LocalProvider, OllamaProvider
 from .system import status
-from . import tasks
+from . import tasks, dify
 from .policy import Ledger, Limits
 import os
 
@@ -34,6 +34,7 @@ class Chat(BaseModel):
 @asynccontextmanager
 async def lifespan(app):
     tasks.initialise()
+    dify.initialize()
     app.state.ledger = Ledger(tasks.DB, Limits.model_validate_json(os.getenv("LP_LIMITS","{}")))
     app.state.provider = OllamaProvider()
     try:
@@ -42,9 +43,19 @@ async def lifespan(app):
         await app.state.provider.client.aclose()
 
 
-app = FastAPI(title="LocalPilot AI", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="LocalPilot AI", version="0.3.0", lifespan=lifespan)
 app.include_router(tasks.router)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+app.include_router(dify.router)
+
+
+@app.middleware("http")
+async def restrict_docker(request,call_next):
+    if request.url.hostname=="host.docker.internal" and request.url.path!="/integrations/dify/review":
+        return JSONResponse({"error":"Integration only"},403)
+    return await call_next(request)
+
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1","host.docker.internal"])
 history = deque(maxlen=100)
 
 
@@ -94,7 +105,7 @@ async def models():
 
 @app.get("/api/budget")
 def budget():
-    return dict(cloud_enabled=all(os.getenv(k) for k in ("LP_PAID_HOST","LP_API_KEY","LP_CLOUD_BASE","LP_CLOUD_MODEL","LP_PRICE_INPUT","LP_PRICE_OUTPUT","LP_PRICE_CACHED")), **app.state.ledger.status())
+    return dict(cloud_enabled=bool(tasks.credentials.configured()),cloud_model=tasks.credentials.configured(),**app.state.ledger.status())
 
 
 @app.get("/api/routing/history")

@@ -1,0 +1,18 @@
+{
+  "profiles": {
+    "flash": {
+      "base": "https://api.deepseek.com",
+      "model": "deepseek-flash",
+      "input": 2,
+      "output": 8,
+      "cached": 0.04
+    },
+    "pro": {
+      "base": "https://api.deepseek.com",
+      "model": "deepseek-v4-pro",
+      "input": 9,
+      "output": 27,
+      "cached": 0.3
+    }
+  }
+}

@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .policy import sensitive, route
 from .advisor import OpenAICompatibleProvider, Pricing, consult
+from . import credentials
 
 ROOT = Path(__file__).resolve().parents[2]
 DB = ROOT/"data"/"tasks.sqlite"
@@ -47,6 +48,7 @@ class Task(BaseModel):
     path: str | None = Field(None,max_length=240)
     mode: Literal["Local Only","Economy","Balanced","Performance"]="Economy"
     allow_advisor: bool=False
+    expected_advisor: str | None=None
     checks: list[Literal["get_system_status","get_gpu_status","list_directory","search_text"]] = Field(default_factory=list,max_length=4)
     search: str = Field("",max_length=80)
     tools_only: bool=False
@@ -164,12 +166,19 @@ async def execute(key,task,provider,ledger):
                     messages.append(dict(role="user",content="Answer concisely in under 200 words."))
                 finally:
                     await response.aclose()
-            allowed=bool(task.allow_advisor and os.getenv("LP_PAID_HOST") and os.getenv("LP_API_KEY"))
+            allowed=bool(task.allow_advisor and task.mode!="Local Only" and credentials.configured())
             level=route(task.mode,errors,allowed=allowed,sensitive_data=sensitive(task.goal))
             if level=="L3":
                 change(key,"RequestingCloudAdvice")
-                prices=Pricing(*(Decimal(os.environ["LP_PRICE_"+field]) for field in ("INPUT","OUTPUT","CACHED")))
-                advisor=OpenAICompatibleProvider(os.environ["LP_CLOUD_BASE"],os.environ["LP_CLOUD_MODEL"])
+                profile=credentials.selected()
+                if profile:
+                    advisor,prices=profile.client()
+                else:
+                    prices=Pricing(*(Decimal(os.environ["LP_PRICE_"+field]) for field in ("INPUT","OUTPUT","CACHED")))
+                    advisor=OpenAICompatibleProvider(os.environ["LP_CLOUD_BASE"],os.environ["LP_CLOUD_MODEL"])
+                if task.expected_advisor and advisor.model!=task.expected_advisor:
+                    change(key,"Failed","Advisor changed. Review the new model first.")
+                    return
                 answer=await consult(task.mode,key,task.goal,errors,advisor,ledger,prices)
                 if answer.get("advice"):
                     change(key,"RunningLocal")
